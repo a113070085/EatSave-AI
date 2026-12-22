@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>EatSave AI 省食智慧整合平台</title>
+
+  <!-- iPhone 加入主畫面全螢幕 App 設定 (PWA) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="EatSave AI" />
+  <meta name="theme-color" content="#ff5c35" />
+
+  <style>
+    :root {
+      --primary: #ff5c35;
+      --primary-dark: #e04824;
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background: var(--bg); color: var(--text); padding-bottom: calc(76px + env(safe-area-inset-bottom)); -webkit-font-smoothing: antialiased; }
+    
+    /* Header（適配 iPhone 動態島/瀏海） */
+    header {
+      background: linear-gradient(135deg, #ff5c35, #ff8552);
+      color: #fff;
+      padding: calc(16px + env(safe-area-inset-top)) 16px 20px;
+      border-bottom-left-radius: 22px;
+      border-bottom-right-radius: 22px;
+      box-shadow: 0 4px 14px rgba(255, 92, 53, 0.25);
+    }
+    .brand { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .brand h1 { font-size: 20px; font-weight: 800; letter-spacing: 0.3px; }
+    .badge-live { background: rgba(255,255,255,0.22); font-size: 11px; padding: 4px 9px; border-radius: 999px; font-weight: 600; }
+    
+    /* AI Search Bar */
+    .search-box {
+      display: flex;
+      gap: 8px;
+      background: #fff;
+      padding: 6px 6px 6px 12px;
+      border-radius: 14px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .search-box input {
+      flex: 1;
+      border: none;
+      outline: none;
+      font-size: 15px;
+      color: var(--text);
+    }
+    .search-box button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .ai-hint {
+      margin-top: 10px;
+      font-size: 12px;
+      opacity: 0.95;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .chip-prompt {
+      background: rgba(255,255,255,0.22);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Container */
+    .container { padding: 14px 16px; max-width: 520px; margin: 0 auto; }
+
+    /* AI Result Banner */
+    .ai-banner {
+      display: none;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #9a3412;
+    }
+    .ai-banner.show { display: block; }
+    .ai-banner strong { color: #c2410c; }
+
+    /* Filters */
+    .filter-row {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      scrollbar-width: none;
+      margin-bottom: 6px;
+    }
+    .filter-row::-webkit-scrollbar { display: none; }
+    .filter-btn {
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-btn.active {
+      background: var(--text);
+      color: #fff;
+      border-color: var(--text);
+    }
+
+    /* Card */
+    .section-title { font-size: 13px; color: var(--muted); font-weight: 700; margin: 8px 0 10px; display: flex; justify-content: space-between; }
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 15px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+      border: 1px solid rgba(0,0,0,0.03);
+    }
+    .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+    .brand-name { font-size: 16px; font-weight: 800; }
+    .tags { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+    .tag { font-size: 11px; padding: 3px 8px; border-radius: 6px; font-weight: 600; }
+    .tag-platform { background: #eef2ff; color: #4338ca; }
+    .tag-urgent { background: #fef3c7; color: #b45309; }
+    .tag-context { background: #f3f4f6; color: #374151; }
+    .summary { font-size: 15px; font-weight: 700; color: var(--primary-dark); margin: 6px 0; line-height: 1.4; }
+    .meta { font-size: 12px; color: var(--muted); margin-bottom: 12px; line-height: 1.5; }
+    
+    .card-actions { display: flex; gap: 8px; }
+    .btn {
+      flex: 1;
+      border: none;
+      padding: 11px;
+      border-radius: 11px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-copy { background: var(--primary); color: #fff; }
+    .btn-copy:active { background: var(--primary-dark); }
+    .btn-calc { background: #f3f4f6; color: var(--text); }
+
+    /* Bottom Nav（適配 iPhone Home 指示條） */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(255,255,255,0.96);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+      z-index: 50;
+    }
+    .nav-item {
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 11px; color: var(--muted); font-weight: 600; cursor: pointer;
+      min-width: 80px;
+    }
+    .nav-item.active { color: var(--primary); }
+
+    /* Views */
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Calculator */
+    .calc-card { background: #fff; border-radius: 16px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.04); }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+    .form-group input, .form-group select {
+      width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 15px; background: #fff;
+    }
+    .calc-result {
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      border-radius: 14px;
+      padding: 18px;
+      text-align: center;
+      margin-top: 16px;
+    }
+    .calc-result .price { font-size: 34px; font-weight: 900; color: #059669; margin: 4px 0; }
+    .calc-result .save { font-size: 13px; color: #047857; font-weight: 600; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: calc(82px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(17, 24, 39, 0.92);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 100;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <h1>🍱 EatSave AI</h1>
+      <span class="badge-live">自動過濾過期券</span>
+    </div>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="問 AI：炸雞預算 200 內、星巴克..." />
+      <button onclick="runAISearch()">AI 搜尋</button>
+    </div>
+    <div class="ai-hint">
+      <span>快速試試：</span>
+      <span class="chip-prompt" onclick="quickPrompt('炸雞 200')">炸雞 200</span>
+      <span class="chip-prompt" onclick="quickPrompt('星巴克')">星巴克</span>
+      <span class="chip-prompt" onclick="quickPrompt('外送')">外送</span>
+      <span class="chip-prompt" onclick="quickPrompt('快到期')">快到期</span>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- 主頁：優惠列表 -->
+    <div id="view-home" class="view active">
+      <div id="aiBanner" class="ai-banner"></div>
+
+      <div class="filter-row" id="categoryFilters">
+        <button class="filter-btn active" onclick="setCategory('全部', this)">全部</button>
+        <button class="filter-btn" onclick="setCategory('速食炸物', this)">速食炸物</button>
+        <button class="filter-btn" onclick="setCategory('咖啡手搖', this)">咖啡手搖</button>
+        <button class="filter-btn" onclick="setCategory('外送限定', this)">外送限定</button>
+        <button class="filter-btn" onclick="setCategory('24hr到期', this)">24hr 到期</button>
+      </div>
+
+      <div class="section-title">
+        <span>為你找到的有效優惠</span>
+        <span id="countLabel">0 筆</span>
+      </div>
+      <div id="couponList"></div>
+    </div>
+
+    <!-- 疊加計算機 -->
+    <div id="view-calc" class="view">
+      <div class="calc-card">
+        <h2 style="font-size:17px; margin-bottom:14px;">🧮 優惠疊加實付試算機</h2>
+        <div class="form-group">
+          <label>訂單原價（元）</label>
+          <input type="number" id="calcPrice" value="300" oninput="calculateTotal()" />
+        </div>
+        <div class="form-group">
+          <label>平台滿額折抵（元）</label>
+          <input type="number" id="calcDiscount" value="70" oninput="calculateTotal()" />
+        </div>
+        <div class="form-group">
+          <label>搭配支付 / 信用卡回饋</label>
+          <select id="calcCashback" onchange="calculateTotal()">
+            <option value="0">無額外回饋 (0%)</option>
+            <option value="0.03" selected>LINE Pay / 街口指定卡 (3%)</option>
+            <option value="0.05">高回饋餐飲神卡 (5%)</option>
+            <option value="0.10">首購 / 期間限定加碼 (10%)</option>
+          </select>
+        </div>
+        <div class="calc-result">
+          <div style="font-size:13px; color:#065f46;">預估最終實付金額</div>
+          <div class="price" id="finalPrice">$223</div>
+          <div class="save" id="savedAmount">共省下 $77（折扣 + 回饋）</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部導覽列 -->
+  <nav class="bottom-nav">
+    <div class="nav-item active" onclick="switchTab('home', this)">
+      <span style="font-size:20px;">🏷️</span>
+      <span>找優惠</span>
+    </div>
+    <div class="nav-item" onclick="switchTab('calc', this)">
+      <span style="font-size:20px;">🧮</span>
+      <span>疊加計算機</span>
+    </div>
+  </nav>
+
+  <div id="toast" class="toast">已複製優惠碼！</div>
+
+  <script>
+    const RAW_COUPONS = [
+      {
+        brand: "星巴克",
+        platform: "foodpanda",
+        category: "咖啡手搖",
+        context: "外送限定",
+        summary: "週二指定專區滿 279 元現折 70 元",
+        code: "週二星享日",
+        min_spend: 279,
+        max_discount: 70,
+        valid_until: "2026-12-31",
+        urgent: false,
+        note: "限指定飲品專區，免輸入或結帳點選套用"
+      },
+      {
+        brand: "肯德基 KFC",
+        platform: "品牌官網",
+        category: "速食炸物",
+        context: "外帶自取",
+        summary: "咔啦脆雞 2 塊 + 原味蛋撻 2 個 + 小杯紅茶 139 元",
+        code: "24888",
+        min_spend: 139,
+        max_discount: 95,
+        valid_until: "2026-12-23",
+        urgent: true,
+        note: "超值個人餐代碼，官網預訂快取可直接輸入"
+      },
+      {
+        brand: "麥當勞",
+        platform: "Uber Eats",
+        category: "速食炸物",
+        context: "外送限定",
+        summary: "滿 250 元輸入折扣碼折 50 元，會員免運",
+        code: "MCDEAT50",
+        min_spend: 250,
+        max_discount: 50,
+        valid_until: "2026-12-30",
+        urgent: false,
+        note: "限 Uber One 會員使用，可疊加 LINE Pay 回饋"
+      },
+      {
+        brand: "必勝客 Pizza Hut",
+        platform: "品牌官網",
+        category: "速食炸物",
+        context: "外帶自取",
+        summary: "個人比薩買一送一，再送小份薯金幣",
+        code: "24105",
+        min_spend: 180,
+        max_discount: 120,
+        valid_until: "2027-01-15",
+        urgent: false,
+        note: "平日午晚餐時段適用，不限口味（部分高價需補差額）"
+      },
+      {
+        brand: "漢堡王 Burger King",
+        platform: "街口支付",
+        category: "速食炸物",
+        context: "門市內用",
+        summary: "使用街口支付滿 199 元享 10% 現金回饋",
+        code: "免輸碼直享",
+        min_spend: 199,
+        max_discount: 30,
+        valid_until: "2026-12-22",
+        urgent: true,
+        note: "今日最後一天！可與官網優惠券代碼同時疊加"
+      },
+      {
+        brand: "拿坡里披薩・炸雞",
+        platform: "品牌官網",
+        category: "速食炸物",
+        context: "外帶自取",
+        summary: "6 塊炸雞桶特價 269 元（原價 348 元）",
+        code: "免輸碼直享",
+        min_spend: 269,
+        max_discount: 79,
+        valid_until: "2026-12-31",
+        urgent: false,
+        note: "多人聚餐最划算，炸雞部位可整桶免費換烤雞"
+      },
+      {
+        brand: "清心福全",
+        platform: "LINE Pay",
+        category: "咖啡手搖",
+        context: "門市內用",
+        summary: "單筆消費滿 100 元折 15 元",
+        code: "免輸碼直享",
+        min_spend: 100,
+        max_discount: 15,
+        valid_until: "2026-12-28",
+        urgent: false,
+        note: "需先於 LINE Pay 好康地圖領取優惠券"
+      },
+      {
+        brand: "舊資料測試店家（已過期）",
+        platform: "foodpanda",
+        category: "速食炸物",
+        context: "外送限定",
+        summary: "這筆不會顯示在畫面上（測試自動封存）",
+        code: "EXPIRED",
+        min_spend: 100,
+        max_discount: 50,
+        valid_until: "2026-12-01",
+        urgent: false,
+        note: "系統會自動過濾掉"
+      }
+    ];
+
+    const todayStr = new Date().toISOString().split("T")[0];
+    const activeCoupons = RAW_COUPONS.filter(c => c.valid_until >= todayStr);
+
+    function renderCoupons(list) {
+      const container = document.getElementById("couponList");
+      document.getElementById("countLabel").textContent = `${list.length} 筆`;
+      if (list.length === 0) {
+        container.innerHTML = `<div class="card" style="text-align:center; color:#6b7280; padding:28px;">找不到符合條件的優惠，試試放寬預算或換個關鍵字！</div>`;
+        return;
+      }
+      container.innerHTML = list.map(c => `
+        <div class="card">
+          <div class="card-top">
+            <span class="brand-name">${c.brand}</span>
+            <div class="tags">
+              <span class="tag tag-platform">${c.platform}</span>
+              ${c.urgent ? `<span class="tag tag-urgent">24hr 到期</span>` : `<span class="tag tag-context">${c.context}</span>`}
+            </div>
+          </div>
+          <div class="summary">${c.summary}</div>
+          <div class="meta">
+            低消 $${c.min_spend}｜最高省 $${c.max_discount}｜期限至 ${c.valid_until}<br/>
+            備註：${c.note}
+          </div>
+          <div class="card-actions">
+            <button class="btn btn-copy" onclick="copyCode('${c.code}')">📋 複製：${c.code}</button>
+            <button class="btn btn-calc" onclick="sendToCalc(${c.min_spend}, ${c.max_discount})">🧮 試算疊加</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function setCategory(cat, btn) {
+      document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("aiBanner").classList.remove("show");
+      document.getElementById("searchInput").value = "";
+
+      let list = activeCoupons;
+      if (cat === "24hr到期") list = activeCoupons.filter(c => c.urgent);
+      else if (cat === "外送限定") list = activeCoupons.filter(c => c.context === "外送限定");
+      else if (cat !== "全部") list = activeCoupons.filter(c => c.category === cat);
+      renderCoupons(list);
+    }
+
+    function quickPrompt(text) {
+      document.getElementById("searchInput").value = text;
+      runAISearch();
+    }
+
+    function runAISearch() {
+      const q = document.getElementById("searchInput").value.trim();
+      const banner = document.getElementById("aiBanner");
+      if (!q) {
+        banner.classList.remove("show");
+        renderCoupons(activeCoupons);
+        return;
+      }
+
+      const budgetMatch = q.match(/(\d+)/);
+      const budget = budgetMatch ? parseInt(budgetMatch[1], 10) : null;
+
+      let res = activeCoupons.filter(c => {
+        const text = `${c.brand} ${c.platform} ${c.category} ${c.context} ${c.summary} ${c.note}`.toLowerCase();
+        if (q.includes("快到期") || q.includes("今天")) return c.urgent;
+        if (q.includes("炸雞") && (text.includes("炸雞") || text.includes("脆雞"))) return true;
+        if (q.includes("外送") && c.context === "外送限定") return true;
+        const keywords = q.replace(/\d+|預算|內|元|想吃|推薦/g, "").trim();
+        if (!keywords) return true;
+        return text.includes(keywords.toLowerCase());
+      });
+
+      if (budget) {
+        res = res.filter(c => c.min_spend <= budget);
+      }
+
+      banner.innerHTML = `<strong>✨ AI 省錢助理：</strong>為你篩選符合「${q}」的有效優惠${budget ? `（低消 ≤ $${budget}）` : ""}，共找到 <strong>${res.length}</strong> 筆，已自動排除過期資訊。`;
+      banner.classList.add("show");
+      renderCoupons(res);
+    }
+
+    function copyCode(code) {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(code).catch(() => {});
+      }
+      const toast = document.getElementById("toast");
+      toast.textContent = code === "免輸碼直享" ? "此優惠免輸碼，結帳直接享折扣！" : `已複製優惠碼：${code}`;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2000);
+    }
+
+    function switchTab(tab, el) {
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.getElementById(`view-${tab}`).classList.add("active");
+      document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+      el.classList.add("active");
+    }
+
+    function sendToCalc(price, discount) {
+      document.getElementById("calcPrice").value = price;
+      document.getElementById("calcDiscount").value = discount;
+      calculateTotal();
+      switchTab("calc", document.querySelectorAll(".nav-item")[1]);
+    }
+
+    function calculateTotal() {
+      const price = Math.max(0, Number(document.getElementById("calcPrice").value) || 0);
+      const discount = Math.max(0, Number(document.getElementById("calcDiscount").value) || 0);
+      const rate = Number(document.getElementById("calcCashback").value) || 0;
+      const afterDiscount = Math.max(0, price - discount);
+      const cashback = Math.round(afterDiscount * rate);
+      const finalPay = Math.max(0, afterDiscount - cashback);
+      const totalSaved = price - finalPay;
+      document.getElementById("finalPrice").textContent = `$${finalPay}`;
+      document.getElementById("savedAmount").textContent = `共省下 $${totalSaved}（折抵 $${discount} + 回饋 $${cashback}）`;
+    }
+
+    renderCoupons(activeCoupons);
+    calculateTotal();
+  </script>
+</body>
+</html>
